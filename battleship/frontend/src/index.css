@@ -1,0 +1,47 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #060d14;
+  --surface:  #0c1a25;
+  --border:   #1a3a52;
+  --accent:   #00d4ff;
+  --hit:      #ff4040;
+  --miss:     #2a4a5e;
+  --ship:     #1e5a7a;
+  --ship-ok:  #00b090;
+  --text:     #c8e8f0;
+  --dim:      #4a7a90;
+  --heat-lo:  rgba(0, 212, 255, 0.08);
+  --heat-hi:  rgba(0, 212, 255, 0.55);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Share Tech Mono', monospace;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* subtle scanline effect */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.03) 2px,
+    rgba(0,0,0,0.03) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+button {
+  font-family: 'Orbitron', monospace;
+  cursor: pointer;
+  border: none;
+  outline: none;
+}
