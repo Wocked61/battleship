@@ -2,8 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import Grid from './Grid';
 import { emptyGrid, checkSunk, API } from './gameUtils';
 
-export default function BattlePhase({ playerShips, aiShips, onGameOver }) {
+export default function BattlePhase({ playerShips, aiShips, difficulty, onGameOver }) {
 
+  // Refs hold real game data — never go stale inside async callbacks
   const playerGridRef   = useRef(emptyGrid());
   const aiGridRef       = useRef(emptyGrid());
   const playerHitsRef   = useRef([]);
@@ -14,6 +15,7 @@ export default function BattlePhase({ playerShips, aiShips, onGameOver }) {
   const aiSunkRef       = useRef([]);
   const turnRef         = useRef('player');
 
+  // State only used to trigger re-renders
   const [, forceRender] = useState(0);
   const rerender = () => forceRender(n => n + 1);
 
@@ -103,6 +105,7 @@ export default function BattlePhase({ playerShips, aiShips, onGameOver }) {
           hits:       aiHitsRef.current,
           misses:     aiMissesRef.current,
           sunk_sizes: aiSunkRef.current.map(s => s.size),
+          difficulty: difficulty || "medium",
         }),
       });
       const data = await res.json();

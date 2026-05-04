@@ -14,7 +14,7 @@ A fullstack Battleship game where the AI uses **probability heatmaps** and a **h
 ```bash
 cd backend
 pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
+python -m uvicorn main:app --reload --port 8000
 ```
 
 ### Frontend (React)
