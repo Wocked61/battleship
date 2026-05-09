@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Grid from './Grid';
 import { emptyGrid, checkSunk, API } from './gameUtils';
 
-export default function BattlePhase({ playerShips, aiShips, difficulty, onGameOver }) {
+export default function BattlePhase({ playerShips, aiShips, difficulty, onGameOver, onRestart }) {
 
   // Refs hold real game data — never go stale inside async callbacks
   const playerGridRef   = useRef(emptyGrid());
@@ -75,15 +75,15 @@ export default function BattlePhase({ playerShips, aiShips, difficulty, onGameOv
     const newSunk = checkNewSunk(playerHitsRef.current, aiShips, playerSunkRef.current);
     if (newSunk.length) {
       playerSunkRef.current = [...playerSunkRef.current, ...newSunk];
-      addLog(`🎯 You sunk the enemy ${newSunk[0].name}!`);
+      addLog(`You sunk the enemy ${newSunk[0].name}!`);
     } else {
-      addLog(isHit ? `✕ Hit at ${colLabel(c)}${r + 1}!` : `· Miss at ${colLabel(c)}${r + 1}.`);
+      addLog(isHit ? `Hit at ${colLabel(c)}${r + 1}!` : `Miss at ${colLabel(c)}${r + 1}.`);
     }
 
     const totalAiCells = aiShips.reduce((s, sh) => s + sh.size, 0);
     if (playerHitsRef.current.length === totalAiCells) {
       rerender();
-      addLog('⚡ ALL ENEMY SHIPS SUNK — VICTORY!');
+      addLog('ALL ENEMY SHIPS SUNK — VICTORY!');
       turnRef.current = 'over';
       onGameOver('player');
       return;
@@ -123,7 +123,7 @@ export default function BattlePhase({ playerShips, aiShips, difficulty, onGameOv
       const newSunk = checkNewSunk(aiHitsRef.current, playerShips, aiSunkRef.current);
       if (newSunk.length) {
         aiSunkRef.current = [...aiSunkRef.current, ...newSunk];
-        addLog(`💀 AI sunk your ${newSunk[0].name}!`);
+        addLog(`AI sunk your ${newSunk[0].name}!`);
       } else {
         addLog(isHit ? `AI hit ${colLabel(c)}${r + 1}!` : `AI missed at ${colLabel(c)}${r + 1}.`);
       }
@@ -131,14 +131,14 @@ export default function BattlePhase({ playerShips, aiShips, difficulty, onGameOv
       const totalPlayerCells = playerShips.reduce((s, sh) => s + sh.size, 0);
       if (aiHitsRef.current.length === totalPlayerCells) {
         rerender();
-        addLog('💀 ALL YOUR SHIPS SUNK — DEFEAT.');
+        addLog('ALL YOUR SHIPS SUNK — DEFEAT.');
         turnRef.current = 'over';
         setThinking(false);
         onGameOver('ai');
         return;
       }
     } catch (e) {
-      addLog('⚠ AI move error — check backend.');
+      addLog('AI move error — check backend.');
     }
     turnRef.current = 'player';
     setThinking(false);
@@ -146,21 +146,73 @@ export default function BattlePhase({ playerShips, aiShips, difficulty, onGameOv
   }
 
   const turn = turnRef.current;
-  const aiDisplay     = buildDisplayGrid(aiGridRef.current, playerHitsRef.current, playerMissesRef.current);
+  const isOver = turn === 'over';
+  const winner = isOver
+    ? (playerHitsRef.current.length >= aiShips.reduce((s, sh) => s + sh.size, 0) ? 'player' : 'ai')
+    : null;
+
+  // On game over, reveal all enemy ships that weren't hit
+  const aiDisplay = buildDisplayGrid(aiGridRef.current, playerHitsRef.current, playerMissesRef.current);
+  if (isOver) {
+    aiShips.forEach(({ cells }) => cells.forEach(([r, c]) => {
+      if (!aiDisplay[r][c].hit) aiDisplay[r][c].ship = true;
+    }));
+  }
+
   const playerDisplay = buildDisplayGrid(playerGridRef.current, aiHitsRef.current, aiMissesRef.current);
   const totalAiCells     = aiShips.reduce((s, sh) => s + sh.size, 0);
   const totalPlayerCells = playerShips.reduce((s, sh) => s + sh.size, 0);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20, padding: '0 16px' }}>
+
+      {/* Game over banner */}
+      {isOver && (
+        <div style={{
+          width: '100%', maxWidth: 820,
+          padding: '20px 24px',
+          background: winner === 'player' ? 'rgba(0,176,144,0.1)' : 'rgba(255,64,64,0.1)',
+          border: `2px solid ${winner === 'player' ? 'var(--ship-ok)' : 'var(--hit)'}`,
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          boxShadow: `0 0 32px ${winner === 'player' ? 'rgba(0,176,144,0.2)' : 'rgba(255,64,64,0.2)'}`,
+        }}>
+          <div>
+            <div style={{
+              fontFamily: 'Orbitron', fontSize: 24, fontWeight: 900, letterSpacing: 6,
+              color: winner === 'player' ? 'var(--ship-ok)' : 'var(--hit)',
+            }}>
+              {winner === 'player' ? '⚡ VICTORY' : '💀 DEFEAT'}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--dim)', marginTop: 6, letterSpacing: 2 }}>
+              {winner === 'player'
+                ? `Sunk all enemy ships in ${playerHitsRef.current.length + playerMissesRef.current.length} shots`
+                : `AI sunk your fleet in ${aiHitsRef.current.length + aiMissesRef.current.length} shots`
+              }
+              {' · '}DIFFICULTY: {difficulty?.toUpperCase()}
+            </div>
+          </div>
+          <button
+            onClick={onRestart}
+            style={{
+              background: winner === 'player' ? 'var(--ship-ok)' : 'var(--hit)',
+              color: '#000', border: 'none',
+              padding: '10px 24px', fontFamily: 'Orbitron',
+              fontSize: 12, letterSpacing: 2, cursor: 'pointer',
+            }}
+          >
+            PLAY AGAIN
+          </button>
+        </div>
+      )}
+
       <div style={statusBar}>
-        <span style={{ color: turn === 'player' ? 'var(--ship-ok)' : 'var(--dim)' }}>
+        <span style={{ color: !isOver && turn === 'player' ? 'var(--ship-ok)' : 'var(--dim)' }}>
           PLAYER — {totalPlayerCells - aiHitsRef.current.length} HP
         </span>
         <span style={{ color: 'var(--accent)', fontFamily: 'Orbitron', fontSize: 13, letterSpacing: 3 }}>
           {turn === 'player' ? '▶ YOUR TURN' : turn === 'ai' ? '⟳ AI TURN' : '■ GAME OVER'}
         </span>
-        <span style={{ color: turn === 'ai' ? 'var(--hit)' : 'var(--dim)' }}>
+        <span style={{ color: !isOver && turn === 'ai' ? 'var(--hit)' : 'var(--dim)' }}>
           AI — {totalAiCells - playerHitsRef.current.length} HP
         </span>
       </div>
@@ -176,22 +228,25 @@ export default function BattlePhase({ playerShips, aiShips, difficulty, onGameOv
         <Grid
           label="ENEMY WATERS"
           cellData={aiDisplay}
-          heatmap={heatmap}
-          showHeat={showHeat}
+          showShips={isOver}
+          heatmap={isOver ? null : heatmap}
+          showHeat={!isOver && showHeat}
           onCellClick={turn === 'player' ? handlePlayerAttack : null}
           disabled={turn !== 'player'}
         />
       </div>
 
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-        <button
-          onClick={() => setShowHeat(h => !h)}
-          style={{ ...smallBtn, borderColor: showHeat ? 'var(--accent)' : 'var(--border)', color: showHeat ? 'var(--accent)' : 'var(--dim)' }}
-        >
-          {showHeat ? 'HEAT ON' : 'HEAT OFF'}
-        </button>
-        <span style={{ color: 'var(--dim)', fontSize: 11 }}>toggle AI probability heatmap</span>
-      </div>
+      {!isOver && (
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <button
+            onClick={() => setShowHeat(h => !h)}
+            style={{ ...smallBtn, borderColor: showHeat ? 'var(--accent)' : 'var(--border)', color: showHeat ? 'var(--accent)' : 'var(--dim)' }}
+          >
+            {showHeat ? 'HEAT ON' : 'HEAT OFF'}
+          </button>
+          <span style={{ color: 'var(--dim)', fontSize: 11 }}>toggle AI probability heatmap</span>
+        </div>
+      )}
 
       <div style={{ display: 'flex', gap: 24 }}>
         <ShipStatus label="YOUR FLEET" ships={playerShips} sunk={aiSunkRef.current} />
